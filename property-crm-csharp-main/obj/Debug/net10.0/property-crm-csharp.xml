@@ -1,0 +1,334 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>property-crm-csharp</name>
+    </assembly>
+    <members>
+        <member name="T:PropertyCrmLab.Controllers.PropertiesController">
+            <summary>
+            Объекты недвижимости: CRUD, фильтрация с пагинацией, статистика
+            и арендаторы конкретного объекта. Контроллер только переводит
+            HTTP-запросы в вызовы сервисов — вся бизнес-логика находится в сервисах.
+            </summary>
+        </member>
+        <member name="M:PropertyCrmLab.Controllers.PropertiesController.GetAll(System.String,System.Nullable{System.Decimal},System.Nullable{System.Decimal},System.Nullable{System.Decimal},System.Int32,System.Int32)">
+            <summary>Список объектов недвижимости с фильтрацией и пагинацией.</summary>
+            <remarks>
+            Пример: GET /api/properties?search=Ленина и minRentPrice=30000 page=1 pageSize=10.
+            Параметры: search — подстрока адреса; minRentPrice/maxRentPrice — диапазон цены в рублях;
+            minArea — минимальная площадь в м²; page и pageSize — пагинация (pageSize не больше 100).
+            </remarks>
+        </member>
+        <member name="M:PropertyCrmLab.Controllers.PropertiesController.GetStats">
+            <summary>Сводная статистика: всего объектов, занятые и свободные, средняя цена за м².</summary>
+        </member>
+        <member name="M:PropertyCrmLab.Controllers.PropertiesController.GetById(System.Int32)">
+            <summary>Объект недвижимости по Id вместе с его арендаторами.</summary>
+        </member>
+        <member name="M:PropertyCrmLab.Controllers.PropertiesController.Create(PropertyCrmLab.DTOs.PropertyCreateDto)">
+            <summary>Создать объект недвижимости.</summary>
+            <remarks>Тело запроса: адрес, площадь (м²) и цена аренды в рублях. Пример: {"address":"ул. Пушкина, д. 5, кв. 12","area":64.2,"rentPrice":38000}.</remarks>
+        </member>
+        <member name="M:PropertyCrmLab.Controllers.PropertiesController.Update(System.Int32,PropertyCrmLab.DTOs.PropertyUpdateDto)">
+            <summary>Полностью заменить данные объекта недвижимости.</summary>
+        </member>
+        <member name="M:PropertyCrmLab.Controllers.PropertiesController.Delete(System.Int32)">
+            <summary>
+            Удалить объект недвижимости.
+            Бизнес-правило: если у объекта есть арендаторы — вернётся 409; сначала удалите арендаторов.
+            </summary>
+        </member>
+        <member name="M:PropertyCrmLab.Controllers.PropertiesController.GetTenants(System.Int32)">
+            <summary>Арендаторы конкретного объекта недвижимости.</summary>
+        </member>
+        <member name="M:PropertyCrmLab.Controllers.PropertiesController.CreateTenant(System.Int32,PropertyCrmLab.DTOs.TenantCreateDto)">
+            <summary>Создать арендатора для объекта недвижимости.</summary>
+            <remarks>Id объекта берётся из адреса URL, в теле только ФИО и телефон. Пример: {"fullName":"Козлова Мария Дмитриевна","phone":"+7 (915) 777-89-01"}.</remarks>
+        </member>
+        <member name="T:PropertyCrmLab.Controllers.TenantsController">
+            <summary>
+            Арендаторы: CRUD. Арендатор всегда привязан к существующему объекту
+            недвижимости — это бизнес-правило проверяет сервис арендаторов.
+            </summary>
+        </member>
+        <member name="M:PropertyCrmLab.Controllers.TenantsController.GetAll(System.Nullable{System.Int32})">
+            <summary>Список арендаторов; параметр propertyId ограничивает выборку одним объектом.</summary>
+        </member>
+        <member name="M:PropertyCrmLab.Controllers.TenantsController.GetById(System.Int32)">
+            <summary>Арендатор по Id (в ответе есть адрес его объекта недвижимости).</summary>
+        </member>
+        <member name="M:PropertyCrmLab.Controllers.TenantsController.Create(PropertyCrmLab.DTOs.TenantCreateWithPropertyDto)">
+            <summary>Создать арендатора для существующего объекта недвижимости (Id объекта — в теле запроса).</summary>
+            <remarks>Пример тела: {"fullName":"Смирнов Алексей Викторович","phone":"+7 (903) 555-12-34","propertyId":2}. Если объекта с таким Id нет — 409.</remarks>
+        </member>
+        <member name="M:PropertyCrmLab.Controllers.TenantsController.Update(System.Int32,PropertyCrmLab.DTOs.TenantUpdateDto)">
+            <summary>
+            Обновить арендатора. Также можно «переселить» арендатора,
+            изменив propertyId на Id другого существующего объекта.
+            </summary>
+        </member>
+        <member name="M:PropertyCrmLab.Controllers.TenantsController.Delete(System.Int32)">
+            <summary>Удалить арендатора.</summary>
+        </member>
+        <member name="T:PropertyCrmLab.Data.AppDbContext">
+            <summary>
+            Контекст базы данных EF Core.
+            Провайдер (SQLite или PostgreSQL) и строка подключения передаются через
+            DbContextOptions при регистрации в DI (см. Program.cs); выбор — в appsettings.json.
+            </summary>
+        </member>
+        <member name="T:PropertyCrmLab.Data.AppDbContextFactory">
+            <summary>
+            Фабрика контекста для design-time команд EF Core, например:
+              dotnet ef migrations add НазваниеМиграции
+            По умолчанию работает с PostgreSQL — так было в исходной лабораторной работе.
+            </summary>
+        </member>
+        <member name="T:PropertyCrmLab.Data.DbSeeder">
+            <summary>
+            Начальные (демо) данные. Добавляются только в пустую базу при первом запуске,
+            чтобы API сразу отвечал непустыми списками, а коллекцию Postman можно было
+            прогонять без ручной подготовки. Первый объект — из исходной консольной программы.
+            </summary>
+        </member>
+        <member name="T:PropertyCrmLab.DTOs.PagedResultDto`1">
+            <summary>Страница списка: элементы и метаданные пагинации.</summary>
+            <typeparam name="T">Тип элементов страницы.</typeparam>
+        </member>
+        <member name="P:PropertyCrmLab.DTOs.PagedResultDto`1.TotalCount">
+            <summary>Общее количество элементов без учёта пагинации.</summary>
+        </member>
+        <member name="P:PropertyCrmLab.DTOs.PagedResultDto`1.TotalPages">
+            <summary>Общее число страниц (вычисляется из TotalCount и PageSize).</summary>
+        </member>
+        <member name="T:PropertyCrmLab.DTOs.PropertyCreateDto">
+            <summary>Схема создания объекта недвижимости (POST /api/properties).</summary>
+        </member>
+        <member name="T:PropertyCrmLab.DTOs.PropertyUpdateDto">
+            <summary>
+            Схема полного обновления объекта (PUT /api/properties/{id}).
+            Поля совпадают со схемой создания, поэтому наследуемся от неё.
+            </summary>
+        </member>
+        <member name="T:PropertyCrmLab.DTOs.PropertyResponseDto">
+            <summary>Схема ответа с данными объекта недвижимости.</summary>
+        </member>
+        <member name="P:PropertyCrmLab.DTOs.PropertyResponseDto.PricePerSqm">
+            <summary>Цена за 1 м²: RentPrice / Area (вычисляемое поле).</summary>
+        </member>
+        <member name="M:PropertyCrmLab.DTOs.PropertyResponseDto.FromProperty(PropertyCrmLab.Models.Property)">
+            <summary>Преобразование EF-модели в схему ответа.</summary>
+        </member>
+        <member name="T:PropertyCrmLab.DTOs.PropertyStatsDto">
+            <summary>Сводная статистика по объектам недвижимости (GET /api/properties/stats).</summary>
+        </member>
+        <member name="P:PropertyCrmLab.DTOs.PropertyStatsDto.OccupiedProperties">
+            <summary>Объекты, у которых есть хотя бы один арендатор.</summary>
+        </member>
+        <member name="P:PropertyCrmLab.DTOs.PropertyStatsDto.FreeProperties">
+            <summary>Объекты без арендаторов.</summary>
+        </member>
+        <member name="P:PropertyCrmLab.DTOs.PropertyStatsDto.AveragePricePerSqm">
+            <summary>Средняя цена за 1 м² по всем объектам.</summary>
+        </member>
+        <member name="T:PropertyCrmLab.DTOs.TenantCreateDto">
+            <summary>
+            Схема создания арендатора внутри объекта:
+            POST /api/properties/{id}/tenants — Id объекта берётся из адреса URL.
+            </summary>
+        </member>
+        <member name="T:PropertyCrmLab.DTOs.TenantCreateWithPropertyDto">
+            <summary>
+            Плоский вариант создания арендатора: POST /api/tenants —
+            объект недвижимости указывается в теле запроса.
+            </summary>
+        </member>
+        <member name="T:PropertyCrmLab.DTOs.TenantUpdateDto">
+            <summary>
+            Схема обновления арендатора (PUT /api/tenants/{id}).
+            PropertyId можно изменить — так арендатор «переезжает» в другой объект.
+            </summary>
+        </member>
+        <member name="T:PropertyCrmLab.DTOs.TenantResponseDto">
+            <summary>Схема ответа с данными арендатора.</summary>
+        </member>
+        <member name="P:PropertyCrmLab.DTOs.TenantResponseDto.PropertyAddress">
+            <summary>Адрес объекта, в котором проживает арендатор (для удобства клиента).</summary>
+        </member>
+        <member name="M:PropertyCrmLab.DTOs.TenantResponseDto.FromTenant(PropertyCrmLab.Models.Tenant,System.String)">
+            <summary>Преобразование EF-модели в схему ответа.</summary>
+        </member>
+        <member name="T:PropertyCrmLab.Repositories.IPropertyRepository">
+            <summary>
+            Репозиторий объектов недвижимости: только доступ к данным, без бизнес-логики.
+            </summary>
+        </member>
+        <member name="M:PropertyCrmLab.Repositories.IPropertyRepository.GetAllAsync(System.String,System.Nullable{System.Decimal},System.Nullable{System.Decimal},System.Nullable{System.Decimal},System.Int32,System.Int32)">
+            <summary>
+            Страница объектов с фильтрами: подстрока адреса, диапазон цены и минимальной площади.
+            Возвращает элементы страницы и общее число объектов без учёта пагинации.
+            </summary>
+        </member>
+        <member name="M:PropertyCrmLab.Repositories.IPropertyRepository.GetAllUnpagedAsync">
+            <summary>Все объекты без пагинации (для расчёта статистики).</summary>
+        </member>
+        <member name="M:PropertyCrmLab.Repositories.IPropertyRepository.GetByIdAsync(System.Int32)">
+            <summary>Объект с арендаторами для чтения (не отслеживается EF).</summary>
+        </member>
+        <member name="M:PropertyCrmLab.Repositories.IPropertyRepository.GetByIdTrackedAsync(System.Int32)">
+            <summary>
+            Отслеживаемый объект для обновления: сервис меняет поля и вызывает UpdateAsync.
+            Арендаторы намеренно не загружаются, чтобы EF не пытался их пересоздавать.
+            </summary>
+        </member>
+        <member name="T:PropertyCrmLab.Repositories.ITenantRepository">
+            <summary>
+            Репозиторий арендаторов: только доступ к данным, без бизнес-логики.
+            </summary>
+        </member>
+        <member name="M:PropertyCrmLab.Repositories.ITenantRepository.GetAllAsync(System.Nullable{System.Int32})">
+            <summary>Все арендаторы; если задан propertyId — только арендаторы этого объекта.</summary>
+        </member>
+        <member name="M:PropertyCrmLab.Repositories.ITenantRepository.GetByIdAsync(System.Int32)">
+            <summary>Арендатор со своим объектом для чтения (не отслеживается EF).</summary>
+        </member>
+        <member name="M:PropertyCrmLab.Repositories.ITenantRepository.GetByIdTrackedAsync(System.Int32)">
+            <summary>Отслеживаемый арендатор для обновления (объект не загружается).</summary>
+        </member>
+        <member name="T:PropertyCrmLab.Repositories.PropertyRepository">
+            <summary>Реализация репозитория объектов недвижимости на EF Core.</summary>
+        </member>
+        <member name="T:PropertyCrmLab.Repositories.TenantRepository">
+            <summary>Реализация репозитория арендаторов на EF Core.</summary>
+        </member>
+        <member name="T:PropertyCrmLab.Services.NotFoundException">
+            <summary>
+            Запрашиваемая сущность не найдена (сервис возвращает HTTP 404).
+            Бросается сервисами вместо возврата null, чтобы контроллеры оставались тонкими.
+            </summary>
+        </member>
+        <member name="T:PropertyCrmLab.Services.BusinessRuleException">
+            <summary>
+            Нарушено бизнес-правило предметной области (сервис возвращает HTTP 409):
+            например, создание арендатора для несуществующего объекта или
+            удаление объекта недвижимости, у которого ещё есть арендаторы.
+            </summary>
+        </member>
+        <member name="T:PropertyCrmLab.Services.IPropertyService">
+            <summary>
+            Бизнес-логика объектов недвижимости.
+            Ошибки: NotFoundException — объект отсутствует;
+            BusinessRuleException — операция запрещена правилом предметной области.
+            </summary>
+        </member>
+        <member name="M:PropertyCrmLab.Services.IPropertyService.GetAllAsync(System.String,System.Nullable{System.Decimal},System.Nullable{System.Decimal},System.Nullable{System.Decimal},System.Int32,System.Int32)">
+            <summary>Страница объектов с фильтрацией (поиск по адресу, диапазон цены и площади).</summary>
+        </member>
+        <member name="M:PropertyCrmLab.Services.IPropertyService.GetStatsAsync">
+            <summary>Сводная статистика по всем объектам.</summary>
+        </member>
+        <member name="M:PropertyCrmLab.Services.IPropertyService.DeleteAsync(System.Int32)">
+            <summary>
+            Удаление объекта. Бизнес-правило: объект с арендаторами удалять нельзя —
+            сначала нужно удалить (или переселить) его арендаторов.
+            </summary>
+        </member>
+        <member name="T:PropertyCrmLab.Services.ITenantService">
+            <summary>
+            Бизнес-логика арендаторов.
+            Ошибки: NotFoundException — арендатор или родительский объект отсутствует;
+            BusinessRuleException — арендатора нельзя создать/переселить в несуществующий объект.
+            </summary>
+        </member>
+        <member name="M:PropertyCrmLab.Services.ITenantService.GetAllAsync(System.Nullable{System.Int32})">
+            <summary>Список арендаторов; propertyId ограничивает выборку одним объектом.</summary>
+        </member>
+        <member name="M:PropertyCrmLab.Services.ITenantService.GetByPropertyIdAsync(System.Int32)">
+            <summary>Арендаторы конкретного объекта (404, если объект не существует).</summary>
+        </member>
+        <member name="M:PropertyCrmLab.Services.ITenantService.CreateAsync(PropertyCrmLab.DTOs.TenantCreateWithPropertyDto)">
+            <summary>Создание арендатора (объект указан в теле запроса).</summary>
+        </member>
+        <member name="M:PropertyCrmLab.Services.ITenantService.CreateForPropertyAsync(System.Int32,PropertyCrmLab.DTOs.TenantCreateDto)">
+            <summary>Создание арендатора для объекта из адреса URL.</summary>
+        </member>
+        <member name="T:PropertyCrmLab.Services.PropertyService">
+            <summary>
+            Бизнес-логика объектов недвижимости: пагинация и нормализация входных
+            данных, вычисление цены за м², статистика и правило «нельзя удалить
+            объект с арендаторами».
+            </summary>
+        </member>
+        <member name="T:PropertyCrmLab.Services.TenantService">
+            <summary>
+            Бизнес-логика арендаторов. Главное правило предметной области:
+            арендатор не может существовать без объекта недвижимости — при создании
+            и при переселении (PUT) целевой объект должен существовать.
+            </summary>
+        </member>
+        <member name="M:PropertyCrmLab.Services.TenantService.EnsurePropertyExistsForRouteAsync(System.Int32)">
+            <summary>Проверка объекта из адреса URL (например /api/properties/{id}/tenants): нет объекта — 404.</summary>
+        </member>
+        <member name="T:property_crm_csharp.Migrations.InitialPostgres">
+            <inheritdoc />
+        </member>
+        <member name="M:property_crm_csharp.Migrations.InitialPostgres.Up(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:property_crm_csharp.Migrations.InitialPostgres.Down(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:property_crm_csharp.Migrations.InitialPostgres.BuildTargetModel(Microsoft.EntityFrameworkCore.ModelBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="T:Program">
+            <summary>
+            Auto-generated public partial Program class for top-level statement apps.
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.CreateDocumentationId(System.Type)">
+            <summary>
+            Generates a documentation comment ID for a type.
+            Example: T:Namespace.Outer+Inner`1 becomes T:Namespace.Outer.Inner`1
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.CreateDocumentationId(System.Reflection.PropertyInfo)">
+            <summary>
+            Generates a documentation comment ID for a property.
+            Example: P:Namespace.ContainingType.PropertyName or for an indexer P:Namespace.ContainingType.Item(System.Int32)
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.CreateDocumentationId(System.Type,System.String)">
+            <summary>
+            Generates a documentation comment ID for a property given its container type and property name.
+            Example: P:Namespace.ContainingType.PropertyName
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.CreateDocumentationId(System.Reflection.MethodInfo)">
+            <summary>
+            Generates a documentation comment ID for a method (or constructor).
+            For example:
+              M:Namespace.ContainingType.MethodName(ParamType1,ParamType2)~ReturnType
+              M:Namespace.ContainingType.#ctor(ParamType)
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.GetTypeDocId(System.Type,System.Boolean,System.Boolean)">
+            <summary>
+            Generates a documentation ID string for a type.
+            This method handles nested types (replacing '+' with '.'),
+            generic types, arrays, pointers, by-ref types, and generic parameters.
+            The <paramref name="includeGenericArguments"/> flag controls whether
+            constructed generic type arguments are emitted, while <paramref name="omitGenericArity"/>
+            controls whether the generic arity marker (e.g. "`1") is appended.
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.NormalizeDocId(System.String)">
+            <summary>
+            Normalizes a documentation comment ID to match the compiler-style format.
+            Strips the return type suffix for ordinary methods but retains it for conversion operators.
+            </summary>
+            <param name="docId">The documentation comment ID to normalize.</param>
+            <returns>The normalized documentation comment ID.</returns>
+        </member>
+    </members>
+</doc>

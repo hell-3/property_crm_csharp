@@ -1,0 +1,444 @@
+{
+  "info": {
+    "_postman_id": "35c32ca3-80b6-43b0-b89b-8e8cccc8163e",
+    "name": "Property CRM API",
+    "description": "API управления объектами недвижимости и арендаторами.\n\nПеред запуском: откройте сервис (run.bat / run.sh или dotnet run) — он должен подняться на http://localhost:5000. Импортируйте также окружение property-crm.postman_environment.json (переменные baseUrl, propertyId, tenantId).\n\nСценарий демонстрации: 01 — создать объект (ID сохранится в переменную propertyId), 02 — создать арендатора для этого объекта (ID сохранится в tenantId), затем обновить и удалить всё обратно. При первом запуске в базе уже есть 3 объекта и 2 арендатора.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "version": "1.0.0"
+  },
+  "item": [
+    {
+      "id": "ab061891-a49a-440a-8590-7f3f40ba1a04",
+      "name": "01 · Объекты недвижимости",
+      "item": [
+        {
+          "id": "b0fe2d0c-bfb3-41c6-a2f0-a08e952abde7",
+          "name": "GET Список объектов (пагинация)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/properties?page=1&pageSize=10"
+            },
+            "description": "Страница объектов: items, totalCount, page, pageSize, totalPages. Параметры page/pageSize необязательны (по умолчанию 1 и 10, pageSize максимум 100)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Список объектов получен (200)\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "dde11d4b-67b1-4d72-8eb7-6a226ca0e389",
+          "name": "GET Объекты с фильтрами",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/properties?search=&minRentPrice=30000&maxRentPrice=60000&minArea=40"
+            },
+            "description": "Фильтры: search — подстрока в адресе, minRentPrice/maxRentPrice — диапазон цены в рублях, minArea — минимальная площадь в м². Пустой search можно убрать из адреса."
+          }
+        },
+        {
+          "id": "4e0a7fba-ff69-4e87-bfda-623c88070c43",
+          "name": "GET Статистика",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/properties/stats"
+            },
+            "description": "Всего объектов, занятые/свободные, арендаторы, суммарная площадь, средняя цена и средняя цена за м²."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статистика получена (200)\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "33319af5-7b28-4fcb-9d17-74bd4ea0b321",
+          "name": "GET Объект по ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/properties/{{propertyId}}"
+            },
+            "description": "Объект вместе с арендаторами. Цена за м² (pricePerSqm) считается на сервере. Если объекта нет — 404."
+          }
+        },
+        {
+          "id": "fcc54726-f7cf-454b-9006-c1603286f768",
+          "name": "POST Создать объект",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/properties"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"address\": \"ул. Пушкина, д. 5, кв. 12\",\n  \"area\": 64.2,\n  \"rentPrice\": 38000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Создаёт объект и скрипт ниже сохраняет его ID в переменную окружения propertyId — остальные запросы будут работать с ним. Валидация: адрес обязателен (до 200 символов), площадь и цена больше 0, иначе 400."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Создан объект недвижимости (201)\", function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code === 201) { pm.environment.set(\"propertyId\", pm.response.json().id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "1de1c972-5a43-4f83-9c94-5a32a821781e",
+          "name": "PUT Обновить объект",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/properties/{{propertyId}}"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"address\": \"ул. Пушкина, д. 5, кв. 12\",\n  \"area\": 66.0,\n  \"rentPrice\": 41000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Полное обновление объекта по ID из переменной propertyId (создан предыдущим запросом или значение по умолчанию из окружения)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Объект обновлён (200)\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "3b40801d-1035-452c-84b7-f6c60fea8f17",
+          "name": "DELETE Объект с арендаторами (ожидается 409)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/properties/1"
+            },
+            "description": "Бизнес-правило: объект №1 при первом запуске уже имеет арендатора, поэтому сервер вернёт 409 Conflict. Сначала удалите арендаторов объекта (папка 02), потом объект удалится успешно."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Удаление объекта с арендаторами запрещено (409)\", function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "703cfe29-77e2-4ab8-ae87-fd0af45e3f6f",
+          "name": "DELETE Удалить созданный объект",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/properties/{{propertyId}}"
+            },
+            "description": "Удаляет объект из переменной propertyId. Сначала удалите его арендаторов запросом из папки 02, иначе получите 409. Успешный ответ — 204 без тела."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Объект удалён (204)\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e6abe372-37a3-4004-b448-00618735cd2c",
+      "name": "02 · Арендаторы",
+      "item": [
+        {
+          "id": "c6fe55bb-aed4-4d1c-804d-82fd65b3fe31",
+          "name": "GET Список арендаторов",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tenants"
+            },
+            "description": "Все арендаторы. Добавьте ?propertyId=2, чтобы отфильтровать по объекту."
+          }
+        },
+        {
+          "id": "46f865d2-cfbc-4e61-9023-278625a0f64f",
+          "name": "GET Арендаторы объекта №2",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/properties/2/tenants"
+            },
+            "description": "Вложенный маршрут. Если объекта с таким ID нет — 404."
+          }
+        },
+        {
+          "id": "92cfb342-b252-4fdc-8b7c-2b0b803a9588",
+          "name": "POST Создать арендатора для объекта (вложенный)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/properties/{{propertyId}}/tenants"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Козлова Мария Дмитриевна\",\n  \"phone\": \"+7 (915) 777-89-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "ID объекта — из адреса URL (переменная propertyId: сначала выполните POST создания объекта выше). Скрипт сохранит ID арендатора в tenantId. Телефон: 9–20 символов, разрешены +, цифры, пробелы, скобки и дефис."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Создан арендатор (201)\", function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code === 201) { pm.environment.set(\"tenantId\", pm.response.json().id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "f406ca89-9952-47f6-b41f-079a634b4b7e",
+          "name": "GET Арендатор по ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tenants/{{tenantId}}"
+            },
+            "description": "Арендатор по ID из переменной tenantId; в ответе есть адрес объекта (propertyAddress)."
+          }
+        },
+        {
+          "id": "72a55248-c00e-4f76-b2ad-6fbc661ecfe0",
+          "name": "PUT Обновить арендатора (переселение в объект №2)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tenants/{{tenantId}}"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Козлова Мария Дмитриевна\",\n  \"phone\": \"+7 (915) 777-89-02\",\n  \"propertyId\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Обновляет ФИО и телефон и переселяет арендатора в объект №2 (propertyId в теле). Переселение в несуществующий объект вернёт 409."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Арендатор обновлён (200)\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "b1876991-5e44-46bf-b696-eb6e46ec4384",
+          "name": "POST Создать арендатора (плоский запрос)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tenants"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Смирнов Алексей Викторович\",\n  \"phone\": \"+7 (903) 555-12-34\",\n  \"propertyId\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Плоский вариант создания: объект указывается propertyId в теле. Если такого объекта нет — 409. Скрипт сохранит новый ID в tenantId (перезапишет)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Создан арендатор (201)\", function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code === 201) { pm.environment.set(\"tenantId\", pm.response.json().id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "2a357fe5-e400-4633-8e2e-7015ef01f2d0",
+          "name": "DELETE Удалить арендатора",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tenants/{{tenantId}}"
+            },
+            "description": "Удаляет арендатора из переменной tenantId. После этого созданный объект (propertyId) можно будет удалить запросом из папки 01. Успешный ответ — 204."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Арендатор удалён (204)\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eeacbe9f-e422-4e3b-8c66-93a07ade0423",
+      "name": "03 · Служебные",
+      "item": [
+        {
+          "id": "b845139a-4c5d-49c1-8b67-81ebb797c6e0",
+          "name": "GET Главная страница API",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/"
+            },
+            "description": "Краткая информация о сервисе и список эндпоинтов."
+          }
+        },
+        {
+          "id": "823b1c7c-39bd-4204-ab59-57aa33fcca65",
+          "name": "GET Проверка здоровья",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health"
+            },
+            "description": "Доступность сервиса и базы данных: {\"status\":\"Healthy\"}."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Сервис здоров (200)\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "82bca5c6-b0b4-432c-9108-ba5f8ceab178",
+          "name": "GET OpenAPI-схема",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/openapi/v1.json"
+            },
+            "description": "Машинное описание API. Эту коллекцию также можно целиком импортировать в Postman: Import → Link/URL → http://localhost:5000/openapi/v1.json."
+          }
+        }
+      ]
+    }
+  ]
+}
